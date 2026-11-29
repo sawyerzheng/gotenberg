@@ -209,7 +209,14 @@ func (b *bodyBudget) exceeded() error {
 
 // newContext returns a [Context] by parsing a "multipart/form-data" request.
 func newContext(echoCtx *echo.Context, logger *slog.Logger, fs *gotenberg.FileSystem, timeout time.Duration, bodyLimit int64, downloadFromCfg downloadFromConfig, archiveCfg archiveConfig) (*Context, context.CancelFunc, error) {
-	processCtx, processCancel := context.WithTimeout(echoCtx.Request().Context(), timeout)
+	var processCtx context.Context
+	var processCancel context.CancelFunc
+	if requestTimeout, present := echoCtx.Get(requestTimeoutContextKey).(time.Duration); present {
+		timeout = requestTimeout
+		processCtx, processCancel = context.WithCancel(echoCtx.Request().Context())
+	} else {
+		processCtx, processCancel = context.WithTimeout(echoCtx.Request().Context(), timeout)
+	}
 	budget := &bodyBudget{limit: bodyLimit}
 
 	// Snapshot now, while echoCtx still belongs to this request.

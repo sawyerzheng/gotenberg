@@ -1,0 +1,26 @@
+ARG GO_IMAGE=golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666
+ARG GOTENBERG_IMAGE=gotenberg/gotenberg:9.10.3@sha256:a7726e0f52a4344656031393f0f61fdf35cd28aaf697c7ac3aea9519d72d726e
+ARG FONT_IMAGE=172.16.10.67:15000/mdq-parser/gotenberg:8_with_wenquanyi_font@sha256:5f3255792ec636fb4309dbc049919febaf06a37709478d4d2d4f77b9540f912b
+
+FROM ${GO_IMAGE} AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+COPY cmd ./cmd
+COPY pkg ./pkg
+RUN CGO_ENABLED=0 go build -o /tmp/gotenberg \
+    -ldflags "-s -w -X github.com/gotenberg/gotenberg/v9/cmd.Version=9.10.3-mdq" \
+    ./cmd/gotenberg
+
+FROM ${FONT_IMAGE} AS existing-fonts
+
+FROM ${GOTENBERG_IMAGE}
+USER root
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       fonts-wqy-zenhei fonts-wqy-microhei \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=existing-fonts /usr/local/share/fonts/extra-fonts /usr/local/share/fonts/extra-fonts
+COPY --from=builder /tmp/gotenberg /usr/bin/gotenberg
+RUN fc-cache -fv
+USER gotenberg

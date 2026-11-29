@@ -545,6 +545,7 @@ func (a *Api) Validate() error {
 	routesMap["/health"] = "/health"
 	routesMap["/version"] = "/version"
 	routesMap["/debug"] = "/debug"
+	routesMap["/mdq/capabilities"] = "/mdq/capabilities"
 
 	for _, route := range a.routes {
 		if route.Path == "" {
@@ -707,6 +708,7 @@ func (a *Api) Start() error {
 		middlewares = append(middlewares, securityMiddleware, versionHeader)
 
 		if route.IsMultipart {
+			middlewares = append(middlewares, requestTimeoutMiddleware())
 			if route.AnswersDirectly {
 				middlewares = append(middlewares, answersDirectlyMiddleware())
 			}
@@ -763,6 +765,12 @@ func (a *Api) Start() error {
 	a.srv.HEAD(fmt.Sprintf("%s%s", a.rootPath, "health"), healthCheckHandler)
 
 	// ...the version route.
+	a.srv.GET(
+		fmt.Sprintf("%s%s", a.rootPath, "mdq/capabilities"),
+		capabilitiesHandler,
+		securityMiddleware,
+		versionHeader,
+	)
 	a.srv.GET(
 		fmt.Sprintf("%s%s", a.rootPath, "version"),
 		func(c *echo.Context) error {

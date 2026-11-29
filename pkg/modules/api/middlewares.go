@@ -99,6 +99,9 @@ func httpErrorHandler() echo.HTTPErrorHandler {
 		}
 
 		status, message := ParseError(err)
+		if _, present := c.Get(requestTimeoutContextKey).(time.Duration); present && errors.Is(err, context.DeadlineExceeded) {
+			c.Response().Header().Set("X-MDQ-Timeout-Exceeded", "1")
+		}
 		if echo.StatusCode(err) == status {
 			message = routingErrorMessage(c, status, message)
 		}
@@ -624,10 +627,18 @@ func hardTimeoutMiddleware(hardTimeout time.Duration) echo.MiddlewareFunc {
 
 			// Define a hard timeout if the route handler fails to timeout as
 			// expected.
-			hardTimeoutCtx, hardTimeoutCancel := context.WithTimeout(
-				context.Background(),
-				hardTimeout,
-			)
+			var hardTimeoutCtx context.Context
+			var hardTimeoutCancel context.CancelFunc
+			if _, present := c.Get(requestTimeoutContextKey).(time.Duration); present {
+				deadline, hasDeadline := c.Request().Context().Deadline()
+				if hasDeadline {
+					hardTimeoutCtx, hardTimeoutCancel = context.WithDeadline(context.Background(), deadline.Add(5*time.Second))
+				} else {
+					hardTimeoutCtx, hardTimeoutCancel = context.WithCancel(c.Request().Context())
+				}
+			} else {
+				hardTimeoutCtx, hardTimeoutCancel = context.WithTimeout(context.Background(), hardTimeout)
+			}
 			defer hardTimeoutCancel()
 
 			detached := NewDetachedContext(c, contextKeys...)
