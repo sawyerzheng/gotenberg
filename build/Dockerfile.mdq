@@ -9,7 +9,7 @@ RUN go mod download && go mod verify
 COPY cmd ./cmd
 COPY pkg ./pkg
 RUN CGO_ENABLED=0 go build -o /tmp/gotenberg \
-    -ldflags "-s -w -X github.com/gotenberg/gotenberg/v9/cmd.Version=9.10.3-mdq" \
+    -ldflags "-s -w -X github.com/gotenberg/gotenberg/v9/cmd.Version=9.10.3" \
     ./cmd/gotenberg
 
 FROM ${FONT_IMAGE} AS existing-fonts
